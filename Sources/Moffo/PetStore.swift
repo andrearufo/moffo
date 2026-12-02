@@ -15,7 +15,10 @@ final class PetStore {
     /// MOFFO_SPEED=60 makes one real minute last an hour. For testing only.
     private let speed = Double(ProcessInfo.processInfo.environment["MOFFO_SPEED"] ?? "") ?? 1
     private let start = Date()
-    private var alerted: Set<String> = []
+    /// How many times each alert went out and when the last one did (Moffo time), to nag more often.
+    private var alerted: [PetAlert: (count: Int, last: Date)] = [:]
+    private var factAlerted = false
+    private var lastSchedule = Date.distantPast
     private var timer: Timer?
     private var updateTimer: Timer?
     private var lastStatsHour = -1
@@ -45,6 +48,10 @@ final class PetStore {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
         tick()
+        // leaving: hand macOS what's coming, even what's due in the next few minutes
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleAhead(soonest: 0) }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -71,6 +78,7 @@ final class PetStore {
         icon = renderIcon()
         save()
         notifyIfNeeded()
+        if Date().timeIntervalSince(lastSchedule) >= 60 { lastSchedule = Date(); scheduleAhead(soonest: 5 * 60) }
     }
 
     func act(_ action: (inout Pet) -> Void) {
@@ -88,7 +96,7 @@ final class PetStore {
         }
         pet = Pet(now: now)
         Log.write("egg", "new egg (\(graves.count) in the graveyard)")
-        alerted = []
+        alerted = [:]; factAlerted = false
         save()
     }
 
@@ -167,21 +175,81 @@ final class PetStore {
     }
 
     private func notifyIfNeeded() {
-        let p = pet
-        let needs: [(String, Bool, String)] = [
-            ("hungry", p.hatched && p.fullness < 25, String(localized: "Moffo is hungry 🍓")),
-            ("dirty", p.hatched && (p.hygiene < 25 || p.poops >= 2), String(localized: "Moffo needs a bath 🫧")),
-            ("tired", p.hatched && p.energy < 15, String(localized: "Moffo is exhausted 😴")),
-            ("bored", p.hatched && p.fun < 20, String(localized: "Moffo is bored, play with it!")),
-            ("sick", p.sick && !p.dead, String(localized: "Moffo is sick! Give it some medicine 💊")),
-            ("dead", p.dead, String(localized: "Moffo has passed away… 🪦")),
-            ("fact", p.factUnread, String(localized: "Moffo learned something new! 📚")),
+        let active = pet.alerts
+        for a in PetAlert.allCases {
+            guard active.contains(a) else { alerted[a] = nil; continue }
+            let sent = alerted[a]
+            if let sent {
+                // a dying Moffo: `critical` does the nagging, with the time it has left
+                if a == .sick && active.contains(.critical) { continue }
+                guard let wait = Pet.repeatDelay(alert: a, sent: sent.count),
+                      now.timeIntervalSince(sent.last) >= Double(wait) * 60 else { continue }
+            }
+            let count = (sent?.count ?? 0) + 1
+            alerted[a] = (count, now)
+            notify(a.rawValue, text(a, pet), urgency: count - 1)
+        }
+        if !pet.factUnread { factAlerted = false } else if !factAlerted {
+            factAlerted = true
+            notify("fact", String(localized: "Moffo learned something new! 📚"))
+        }
+    }
+
+    private func text(_ a: PetAlert, _ p: Pet) -> String {
+        switch a {
+        case .hungry: return String(localized: "Moffo is hungry 🍓")
+        case .dirty: return String(localized: "Moffo needs a bath 🫧")
+        case .tired: return String(localized: "Moffo is exhausted 😴")
+        case .bored: return String(localized: "Moffo is bored, play with it!")
+        case .sick: return String(localized: "Moffo is sick! Give it some medicine 💊")
+        case .dead: return String(localized: "Moffo has passed away… 🪦")
+        case .sickSoon:
+            let fix = Self.fixes(for: p.projected(minutes: Pet.sickWarningMinutes).sickCauses)
+            return String(localized: "Moffo will get sick soon! It needs \(fix) ⚠️")
+        case .critical:
+            guard let left = p.minutesUntil(within: 72 * 60, { $0.dead }) else {
+                return String(localized: "Moffo is sick! Give it some medicine 💊")
+            }
+            let time = Self.readable(Double(left) * 60 / speed)
+            return String(localized: "Moffo's health is critical: about \(time) left! 💊")
+        }
+    }
+
+    /// What fixes each cause of sickness, in words: "bath, food".
+    static func fixes(for causes: [String]) -> String {
+        let fixes: [String: String] = [
+            "poops": String(localized: "bath"), "hygiene": String(localized: "bath"),
+            "fullness": String(localized: "food"), "energy": String(localized: "sleep"), "fun": String(localized: "play"),
         ]
-        for (id, active, text) in needs {
-            if !active { alerted.remove(id); continue }
-            guard !alerted.contains(id) else { continue }
-            alerted.insert(id)
-            notify(id, text)
+        return Array(Set(causes.compactMap { fixes[$0] })).sorted().joined(separator: ", ")
+    }
+
+    private static func readable(_ seconds: TimeInterval) -> String {
+        let f = DateComponentsFormatter()
+        f.allowedUnits = seconds >= 3600 ? [.hour, .minute] : [.minute]
+        f.unitsStyle = .short
+        f.maximumUnitCount = 2
+        return f.string(from: max(60, seconds)) ?? ""
+    }
+
+    /// Hands macOS the notifications for the needs ahead, so they arrive even when Moffo is closed.
+    /// While Moffo runs they're pushed back every minute and never show up: the live ones do the job.
+    /// Those due sooner than `soonest` seconds are left to the live ones.
+    private func scheduleAhead(soonest: TimeInterval) {
+        guard canNotify else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: PetAlert.allCases.map(\.rawValue))
+        guard pet.hatched, !pet.dead else { return }
+        // closed, Moffo lives at ¼ speed (see Pet.catchUp): a Moffo minute lasts 4 real ones
+        for (a, minutes) in pet.forecast(within: 72 * 60) where a != .critical {
+            let seconds = Double(minutes) * 60 * 4 / speed
+            guard seconds >= max(1, soonest) else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = "Moffo"
+            content.body = text(a, pet.projected(minutes: minutes))
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+            center.add(UNNotificationRequest(identifier: a.rawValue, content: content, trigger: trigger))
         }
     }
 
@@ -193,12 +261,15 @@ final class PetStore {
         .sleeping: String(localized: "Moffo woke up full of energy ☀️"),
     ]
 
-    private func notify(_ id: String, _ text: String) {
-        Log.write("notify", id)
+    /// `urgency` 0 is the first, quiet notice; then it rings, and says so louder.
+    private func notify(_ id: String, _ text: String, urgency: Int = 0) {
+        Log.write("notify", urgency > 0 ? "\(id) (again, \(urgency + 1))" : id)
         guard canNotify else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Moffo"
+        content.title = urgency == 0 ? "Moffo" : urgency == 1
+            ? String(localized: "Moffo is still waiting") : String(localized: "Moffo needs you now!")
         content.body = text
+        if urgency > 0 { content.sound = .default }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }
