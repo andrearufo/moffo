@@ -79,6 +79,10 @@
 "Moffo is sick! Give it some medicine 💊" = "Moffo è malato! Dagli una medicina 💊";
 "Moffo has passed away… 🪦" = "Moffo è morto… 🪦";
 "Moffo learned something new! 📚" = "Moffo ha imparato qualcosa di nuovo! 📚";
+"Moffo will get sick soon! It needs %@ ⚠️" = "Moffo sta per ammalarsi! Gli serve: %@ ⚠️";
+"Moffo's health is critical: about %@ left! 💊" = "La salute di Moffo è critica: resta circa %@! 💊";
+"Moffo is still waiting" = "Moffo ti sta ancora aspettando";
+"Moffo needs you now!" = "Moffo ha bisogno di te, subito!";
 
 /* Facts */
 "Jellyfish have no brain, no heart and no bones. Moffo relates." = "Le meduse non hanno cervello, cuore né ossa. Moffo si riconosce.";

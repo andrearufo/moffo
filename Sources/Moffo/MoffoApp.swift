@@ -198,13 +198,9 @@ struct PetView: View {
 
     /// Warns when medicine would be wasted because the cause is still there.
     private var medicineEffect: String {
-        let fixes: [String: String] = [
-            "poops": String(localized: "bath"), "hygiene": String(localized: "bath"),
-            "fullness": String(localized: "food"), "energy": String(localized: "sleep"), "fun": String(localized: "play"),
-        ]
-        let needed = Array(Set(pet.sickCauses.compactMap { fixes[$0] })).sorted()
+        let needed = PetStore.fixes(for: pet.sickCauses)
         if needed.isEmpty { return String(localized: "cures sickness") }
-        return String(localized: "⚠️ needs \(needed.joined(separator: ", ")) first, or it gets sick again")
+        return String(localized: "⚠️ needs \(needed) first, or it gets sick again")
     }
 
     private let verbs: [Activity: String] = [

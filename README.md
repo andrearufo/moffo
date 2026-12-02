@@ -19,7 +19,8 @@ Free and open source. Native SwiftUI, no dependencies. English and Italian.
 - Poops every ~4 hours. Too many poops or an empty stat make it sick, and a sick Moffo loses health until it dies
 - Ignored, it lives about 2 days. While the Mac is off or asleep time runs at ¼ speed, so a weekend away is fine
 - A small graveyard keeps your past Moffos
-- macOS notifications when it needs you, an optional "Open at login" checkbox
+- macOS notifications when it needs you: they ring again more urgently if nobody comes, warn an hour before it gets sick, say how long it has left when its health is critical, and still arrive while Moffo is closed
+- An optional "Open at login" checkbox
 - The menu bar icon changes with its mood and shows a progress ring while it's busy
 
 ## Requirements
