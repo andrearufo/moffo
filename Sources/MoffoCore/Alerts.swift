@@ -70,11 +70,17 @@ extension Pet {
 
     /// Minutes (Moffo time) to wait before repeating an alert already sent `count` times, nil when it stops.
     /// Every need nags again after 60, 30 and 15 minutes; a critical Moffo every 15 minutes until it's better.
-    public static func repeatDelay(alert: PetAlert, sent count: Int) -> Int? {
+    /// Asleep, it nags no more: only a critical Moffo calls again, at most once an hour.
+    public static func repeatDelay(alert: PetAlert, sent count: Int, asleep: Bool = false) -> Int? {
         switch alert {
         case .sickSoon, .dead: return nil
-        case .critical: return count == 1 ? 30 : 15
-        default: return [60, 30, 15].indices.contains(count - 1) ? [60, 30, 15][count - 1] : nil
+        case .critical: return asleep ? 60 : count == 1 ? 30 : 15
+        default: return asleep ? nil : [60, 30, 15].indices.contains(count - 1) ? [60, 30, 15][count - 1] : nil
         }
+    }
+
+    /// Asleep, Moffo only wakes you for its life: the other alerts wait until it wakes up.
+    public static func speaksWhileAsleep(_ alert: PetAlert) -> Bool {
+        alert == .critical || alert == .dead
     }
 }

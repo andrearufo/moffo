@@ -2,6 +2,7 @@ import XCTest
 @testable import MoffoCore
 
 final class AlertsTests: XCTestCase {
+    override func setUp() { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; Pet.calendar = c }
     let t0 = Date(timeIntervalSince1970: 0)
 
     func newborn() -> Pet {
