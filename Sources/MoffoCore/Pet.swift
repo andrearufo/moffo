@@ -59,6 +59,19 @@ public struct Pet: Codable, Equatable {
 
     // MARK: - Simulation
 
+    /// How fast needs and sickness run while Moffo sleeps.
+    public static let sleepPace = 0.25
+    /// Night: from 22:00 to 8:00, local time. Asleep at night, Moffo doesn't wake up by itself.
+    public static let nightHours = (start: 22, end: 8)
+    /// The clock that says when it's night. Tests pin it to a time zone.
+    public static var calendar = Calendar.current
+
+    public static func isNight(_ date: Date) -> Bool {
+        let hour = calendar.component(.hour, from: date)
+        return hour >= nightHours.start || hour < nightHours.end
+    }
+
+
     /// Gaps longer than this mean the Mac was off/asleep or the app closed.
     public static let awayThreshold: TimeInterval = 10 * 60
 
@@ -85,14 +98,18 @@ public struct Pet: Codable, Equatable {
         lastUpdate += 60
         guard hatched else { return }  // an egg waits for you, see tapEgg
         let h = 1.0 / 60  // one minute, rates below are per hour
-        fullness -= 4 * h
-        hygiene -= (3 + Double(poops)) * h
-        fun -= 3 * h
-        smarts -= 1 * h
+        // asleep, Moffo's needs and sickness run at a quarter, so a night in bed doesn't kill it
+        let pace = activity == .sleeping ? Self.sleepPace : 1
+        fullness -= 4 * h * pace
+        hygiene -= (3 + Double(poops)) * h * pace
+        fun -= 3 * h * pace
+        smarts -= 1 * h * pace
 
         if activity == .sleeping {
             energy += 25 * h
-            if energy >= 100 { activity = .idle }
+            lastPoop += 60 * (1 - pace)  // the poop clock slows down too
+            // rested, it wakes up by itself, but not in the middle of the night
+            if energy >= 100 && !Self.isNight(lastUpdate) { activity = .idle }
         } else {
             energy -= 3 * h
             // nil end: an activity saved by an older version, just finish it
@@ -106,7 +123,7 @@ public struct Pet: Codable, Equatable {
 
         let zeros = [fullness, hygiene, energy, fun].filter { $0 <= 0 }.count
         if !sickCauses.isEmpty { sick = true }
-        health += sick ? -(1.5 + 0.5 * Double(zeros)) * h : 2 * h
+        health += sick ? -(1.5 + 0.5 * Double(zeros)) * h * pace : 2 * h
         clamp()
         if health <= 0 { diedAt = lastUpdate }
 

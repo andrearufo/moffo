@@ -175,14 +175,16 @@ final class PetStore {
     }
 
     private func notifyIfNeeded() {
-        let active = pet.alerts
+        let active = pet.alerts, asleep = pet.activity == .sleeping
         for a in PetAlert.allCases {
             guard active.contains(a) else { alerted[a] = nil; continue }
+            // asleep, only a dying Moffo calls: the rest goes out when it wakes up
+            if asleep && !Pet.speaksWhileAsleep(a) { continue }
             let sent = alerted[a]
             if let sent {
                 // a dying Moffo: `critical` does the nagging, with the time it has left
                 if a == .sick && active.contains(.critical) { continue }
-                guard let wait = Pet.repeatDelay(alert: a, sent: sent.count),
+                guard let wait = Pet.repeatDelay(alert: a, sent: sent.count, asleep: asleep),
                       now.timeIntervalSince(sent.last) >= Double(wait) * 60 else { continue }
             }
             let count = (sent?.count ?? 0) + 1
@@ -243,10 +245,11 @@ final class PetStore {
         // closed, Moffo lives at ¼ speed (see Pet.catchUp): a Moffo minute lasts 4 real ones
         for (a, minutes) in pet.forecast(within: 72 * 60) where a != .critical {
             let seconds = Double(minutes) * 60 * 4 / speed
-            guard seconds >= max(1, soonest) else { continue }
+            let then = pet.projected(minutes: minutes)
+            guard seconds >= max(1, soonest), then.activity != .sleeping || Pet.speaksWhileAsleep(a) else { continue }
             let content = UNMutableNotificationContent()
             content.title = "Moffo"
-            content.body = text(a, pet.projected(minutes: minutes))
+            content.body = text(a, then)
             content.sound = .default
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
             center.add(UNNotificationRequest(identifier: a.rawValue, content: content, trigger: trigger))
