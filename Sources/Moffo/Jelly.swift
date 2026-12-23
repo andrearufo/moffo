@@ -11,9 +11,11 @@ struct Jelly: View {
     var crack = 0.0  // 0...1, how cracked the egg is
     var size: CGFloat = 120
     var detailed = true  // false for the tiny menu bar icon
+    var festive = false  // Christmas: hat, snow and themed props
 
     var body: some View {
         ZStack {
+            if festive && detailed { snowfall }
             switch mood {
             case .egg: egg
             case .dead: tombstone
@@ -47,6 +49,17 @@ struct Jelly: View {
     @ViewBuilder private var props: some View {
         let s = size, up: CGFloat = squish ? -s * 0.04 : 0
         switch activity {
+        case .eating where festive: panettone.offset(x: s * 0.36, y: s * 0.31 + up)
+        case .playing where festive:
+            emoji("⛄️", 0.34).offset(x: s * 0.52, y: s * 0.28)
+            Circle().fill(.white).overlay(Circle().stroke(.black.opacity(0.6), lineWidth: 1))
+                .frame(width: s * 0.1)
+                .offset(x: squish ? s * 0.3 : -s * 0.5, y: squish ? -s * 0.3 : s * 0.2)
+                .animation(.easeInOut(duration: 0.5), value: squish)
+        case .bathing where festive:
+            emoji("❄️", 0.16).offset(x: -s * 0.4, y: squish ? -s * 0.2 : -s * 0.05)
+            emoji("❄️", 0.12).offset(x: s * 0.42, y: squish ? s * 0.05 : -s * 0.15)
+            emoji("❄️", 0.14).offset(x: s * 0.24, y: squish ? -s * 0.42 : -s * 0.32)
         case .eating: emoji("🍓", 0.16).offset(x: s * 0.2, y: s * 0.32 + up)
         case .healing: emoji("💊", 0.14).offset(x: s * 0.2, y: s * 0.32 + up)
         case .studying: emoji("📖", 0.2).offset(y: s * 0.36)
@@ -64,10 +77,74 @@ struct Jelly: View {
             .animation(.easeInOut(duration: 0.5), value: squish)
     }
 
+    // MARK: - Christmas
+
+    /// Santa hat, flopped to the left. On a shiny Moffo the pompom is its star.
+    private var hat: some View {
+        let s = size
+        let outline: CGFloat = detailed ? max(1, s * 0.02) : 0.5
+        return ZStack {
+            HatShape().fill(Color(red: 0.87, green: 0.16, blue: 0.2))
+                .overlay(HatShape().stroke(.black.opacity(0.75), lineWidth: outline))
+            Capsule().fill(.white)
+                .overlay(Capsule().stroke(.black.opacity(0.75), lineWidth: outline))
+                .frame(width: s * 0.52, height: s * 0.11)
+                .offset(y: -s * 0.22)
+            if detailed && form == .shiny {
+                Text("✦").font(.system(size: s * 0.2)).foregroundStyle(.yellow)
+                    .shadow(color: .orange, radius: 2)
+                    .offset(x: -s * 0.33, y: -s * 0.26)
+            } else {
+                Circle().fill(.white)
+                    .overlay(Circle().stroke(.black.opacity(0.75), lineWidth: outline))
+                    .frame(width: s * 0.13)
+                    .offset(x: -s * 0.33, y: -s * 0.26)
+            }
+        }
+        .frame(width: s, height: s)
+    }
+
+    /// A few flakes around Moffo, drifting with the squish.
+    private var snowfall: some View {
+        let flakes: [(x: CGFloat, y: CGFloat, d: CGFloat)] = [
+            (-0.85, -0.3, 0.1), (-0.62, 0.12, 0.08), (-0.55, -0.42, 0.07), (0.6, -0.38, 0.1), (0.88, -0.1, 0.08), (0.66, 0.02, 0.06)]
+        return ForEach(flakes.indices, id: \.self) { i in
+            Text("❄\u{FE0E}").font(.system(size: size * flakes[i].d))
+                .foregroundStyle(Color(red: 0.45, green: 0.72, blue: 0.95))
+                .offset(x: size * (flakes[i].x + (squish ? 0.03 : 0)), y: size * (flakes[i].y + (squish ? 0.08 : 0)))
+        }
+        .animation(.easeInOut(duration: 1), value: squish)
+    }
+
+    /// Golden dome with raisins, bulging over its brown paper cup.
+    private var panettone: some View {
+        let s = size
+        let outline: CGFloat = max(1, s * 0.012)
+        let raisins: [(x: CGFloat, y: CGFloat)] = [(-0.07, 0), (-0.025, -0.035), (0.02, 0.005), (0.065, -0.02)]
+        return ZStack {
+            Rectangle().fill(Color(red: 0.5, green: 0.27, blue: 0.14))
+                .overlay(Rectangle().stroke(.black.opacity(0.75), lineWidth: outline))
+                .frame(width: s * 0.2, height: s * 0.14)
+                .offset(y: s * 0.06)
+            UnevenRoundedRectangle(topLeadingRadius: s * 0.12, bottomLeadingRadius: s * 0.03,
+                                   bottomTrailingRadius: s * 0.03, topTrailingRadius: s * 0.12)
+                .fill(Color(red: 0.93, green: 0.68, blue: 0.32))
+                .overlay(UnevenRoundedRectangle(topLeadingRadius: s * 0.12, bottomLeadingRadius: s * 0.03,
+                                                bottomTrailingRadius: s * 0.03, topTrailingRadius: s * 0.12)
+                    .stroke(.black.opacity(0.75), lineWidth: outline))
+                .frame(width: s * 0.25, height: s * 0.14)
+                .offset(y: -s * 0.04)
+            ForEach(raisins.indices, id: \.self) { i in
+                Circle().fill(Color(red: 0.3, green: 0.12, blue: 0.08)).frame(width: s * 0.025)
+                    .offset(x: s * raisins[i].x, y: s * (raisins[i].y - 0.04))
+            }
+        }
+    }
+
     private var jelly: some View {
         let s = size
         return ZStack {
-            if detailed && form == .shiny {
+            if detailed && form == .shiny && !festive {
                 Text("✦").font(.system(size: s * 0.16)).foregroundStyle(.yellow)
                     .shadow(color: .orange, radius: 2)
                     .offset(y: -s * 0.46)
@@ -82,6 +159,7 @@ struct Jelly: View {
                     .offset(x: -s * 0.22, y: -s * 0.05)
             }
             face
+            if festive { hat }
         }
         .scaleEffect(x: squish ? 1.07 : 1, y: squish ? 0.93 : 1, anchor: .bottom)
     }
@@ -160,6 +238,7 @@ struct Jelly: View {
             .overlay(detailed ? spot(0.08, 0.12, -0.12) : nil)
             .overlay(CrackShape().trim(from: 0, to: crack).stroke(.black.opacity(0.75), style: crackLine))
             .frame(width: size * 0.62, height: size * 0.8)
+            .overlay(festive ? hat.scaleEffect(0.8).offset(y: -size * 0.09) : nil)
             .rotationEffect(.degrees(squish ? 4 : -4))
             .offset(y: size * 0.08)
     }
@@ -169,6 +248,9 @@ struct Jelly: View {
             .fill(Color.gray.opacity(0.6))
             .overlay(detailed ? Text("RIP").font(.system(size: size * 0.16, weight: .heavy, design: .rounded)) : nil)
             .frame(width: size * 0.6, height: size * 0.75)
+            .overlay(alignment: .top) {
+                if festive { Capsule().fill(.white).frame(width: size * 0.42, height: size * 0.1).offset(y: -size * 0.03) }
+            }
             .offset(y: size * 0.1)
     }
 }
@@ -195,6 +277,19 @@ struct DropShape: Shape {
         path.addQuadCurve(to: p(0.88, 0.92), control: p(0.5, 1.0))
         path.addCurve(to: p(0.5, 0.12), control1: p(1.04, 0.62), control2: p(0.82, 0.16))
         path.addCurve(to: p(0.12, 0.92), control1: p(0.18, 0.16), control2: p(-0.04, 0.62))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Floppy Santa hat sitting on top of `DropShape`, tip falling to the left.
+struct HatShape: Shape {
+    func path(in r: CGRect) -> Path {
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * r.width, y: r.minY + y * r.height) }
+        var path = Path()
+        path.move(to: p(0.73, 0.28))
+        path.addCurve(to: p(0.17, 0.22), control1: p(0.66, -0.06), control2: p(0.3, -0.04))
+        path.addQuadCurve(to: p(0.29, 0.28), control: p(0.29, 0.14))
         path.closeSubpath()
         return path
     }

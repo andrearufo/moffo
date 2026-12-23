@@ -22,6 +22,7 @@ Free and open source. Native SwiftUI, no dependencies. English and Italian.
 - A small graveyard keeps your past Moffos
 - macOS notifications when it needs you: they ring again more urgently if nobody comes, warn an hour before it gets sick, say how long it has left when its health is critical, and still arrive while Moffo is closed. While it sleeps only a critical Moffo calls, at most once an hour
 - An optional "Open at login" checkbox
+- At Christmas time (December 8 to January 6) Moffo wears a Santa hat, in the menu bar too. It snows, it plays with a snowman, bathes in snowflakes and eats panettone
 - The menu bar icon changes with its mood and shows a progress ring while it's busy
 
 ## Requirements

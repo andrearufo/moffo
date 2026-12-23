@@ -27,7 +27,8 @@ struct PetView: View {
     var body: some View {
         VStack(spacing: 12) {
             Jelly(mood: pet.mood, stage: pet.stage, form: pet.form, activity: pet.activity, squish: store.squish,
-                  crack: Double(pet.eggTaps) / Double(Pet.tapsToHatch), size: 120)
+                  crack: Double(pet.eggTaps) / Double(Pet.tapsToHatch), size: 120,
+                  festive: Pet.isChristmas(store.now))
                 .animation(.spring(duration: 0.5, bounce: 0.5), value: store.squish)
                 .rotationEffect(.degrees(wobble), anchor: .bottom)
                 .contentShape(Rectangle())

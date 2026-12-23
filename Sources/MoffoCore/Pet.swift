@@ -71,6 +71,14 @@ public struct Pet: Codable, Equatable {
         return hour >= nightHours.start || hour < nightHours.end
     }
 
+    /// Christmas time, Italian style: from December 8 to Epiphany (January 6), local time.
+    public static func isChristmas(_ date: Date) -> Bool {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let day = gregorian.dateComponents([.month, .day], from: date)
+        return day.month == 12 && day.day! >= 8 || day.month == 1 && day.day! <= 6
+    }
+
 
     /// Gaps longer than this mean the Mac was off/asleep or the app closed.
     public static let awayThreshold: TimeInterval = 10 * 60
